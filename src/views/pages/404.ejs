@@ -1,0 +1,26 @@
+<%- include('../partials/head', { titulo }) %>
+<% if (locals.usuario) { %>
+  <%- include('../partials/navbar') %>
+  <%- include('../partials/sidebar') %>
+<% } %>
+
+<div class="main-content app-content mt-0">
+  <div class="side-app">
+    <div class="main-container container-fluid">
+      <div class="row justify-content-center mt-5">
+        <div class="col-md-6 text-center">
+          <div class="card p-5">
+            <h1 class="display-1 text-muted">404</h1>
+            <h3>Página no encontrada</h3>
+            <p class="text-muted">La ruta que buscas no existe.</p>
+            <a href="/" class="btn btn-primary mt-3">
+              <i class="fa fa-home mr-1"></i> Ir al inicio
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<%- include('../partials/scripts') %>

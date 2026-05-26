@@ -1,0 +1,280 @@
+<%- include('../partials/head', { titulo }) %>
+<%- include('../partials/navbar') %>
+<%- include('../partials/sidebar') %>
+
+<div class="main-content app-content mt-0">
+  <div class="side-app">
+    <div class="main-container container-fluid">
+
+      <!-- Breadcrumb -->
+      <div class="page-header">
+        <div class="page-leftheader">
+          <h4 class="page-title">Overview de Ventas</h4>
+          <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="/">Dashboard</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Overview</li>
+          </ol>
+        </div>
+        <div class="page-rightheader ml-auto d-flex align-items-center">
+          <% if (dbStatus && dbStatus.mysql === 'online') { %>
+            <span class="badge badge-success px-3 py-2 mr-1">
+              <i class="fa fa-database mr-1"></i> MySQL Activo
+            </span>
+          <% } else { %>
+            <span class="badge badge-warning px-3 py-2 mr-1">
+              <i class="fa fa-exclamation-triangle mr-1"></i> MSSQL Failover
+            </span>
+          <% } %>
+        </div>
+      </div>
+
+      <!-- Filtros -->
+      <div class="row">
+        <div class="col-12">
+          <div class="card">
+            <div class="card-body py-3">
+              <form id="form-filtros" class="form-inline flex-wrap">
+                <div class="form-group mr-3 mb-2">
+                  <label class="mr-2 text-muted font-weight-semibold" style="font-size:13px;">Desde</label>
+                  <input type="date" id="filtro-desde" class="form-control form-control-sm"
+                         value="<%= filtros.desde %>">
+                </div>
+                <div class="form-group mr-3 mb-2">
+                  <label class="mr-2 text-muted font-weight-semibold" style="font-size:13px;">Hasta</label>
+                  <input type="date" id="filtro-hasta" class="form-control form-control-sm"
+                         value="<%= filtros.hasta %>">
+                </div>
+                <div class="form-group mr-3 mb-2">
+                  <label class="mr-2 text-muted font-weight-semibold" style="font-size:13px;">Empresa</label>
+                  <select id="filtro-empresa" class="form-control form-control-sm">
+                    <option value="ambas"             <%= filtros.empresa === 'ambas'             ? 'selected' : '' %>>Ambas</option>
+                    <option value="tsido_logic"       <%= filtros.empresa === 'tsido_logic'       ? 'selected' : '' %>>Principal</option>
+                    <option value="tsido_logic_ghio"  <%= filtros.empresa === 'tsido_logic_ghio'  ? 'selected' : '' %>>Ghio</option>
+                  </select>
+                </div>
+                <button id="btn-buscar" type="button" class="btn btn-primary btn-sm mb-2">
+                  <i class="fa fa-search mr-1"></i> Buscar
+                </button>
+                <span id="kpi-loader" class="ml-3 mb-2 text-muted" style="display:none;font-size:13px;">
+                  <i class="fa fa-spinner fa-spin mr-1"></i> Cargando...
+                </span>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- KPI Cards -->
+      <div class="row">
+
+        <div class="col-xl-3 col-lg-6 col-md-6 col-sm-6 col-12">
+          <div class="card">
+            <div class="card-body">
+              <div class="row">
+                <div class="col-8">
+                  <div class="mt-0 text-left">
+                    <p class="mb-0 text-muted" style="font-size:13px;">Total Ventas</p>
+                    <h3 class="mb-0 mt-1 text-dark font-weight-bold" id="kpi-ventas">
+                      <span class="text-muted"><i class="fa fa-spinner fa-spin"></i></span>
+                    </h3>
+                  </div>
+                </div>
+                <div class="col-4 text-right">
+                  <div class="overview-icon bg-primary-transparent rounded-circle d-inline-flex align-items-center justify-content-center"
+                       style="width:50px;height:50px;">
+                    <i class="fa fa-dollar-sign fa-lg text-primary"></i>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="card-footer bg-transparent border-top-0 text-muted py-2" style="font-size:12px;">
+              Monto neto del período
+            </div>
+          </div>
+        </div>
+
+        <div class="col-xl-3 col-lg-6 col-md-6 col-sm-6 col-12">
+          <div class="card">
+            <div class="card-body">
+              <div class="row">
+                <div class="col-8">
+                  <div class="mt-0 text-left">
+                    <p class="mb-0 text-muted" style="font-size:13px;">Facturas</p>
+                    <h3 class="mb-0 mt-1 text-dark font-weight-bold" id="kpi-facturas">
+                      <span class="text-muted"><i class="fa fa-spinner fa-spin"></i></span>
+                    </h3>
+                  </div>
+                </div>
+                <div class="col-4 text-right">
+                  <div class="overview-icon bg-success-transparent rounded-circle d-inline-flex align-items-center justify-content-center"
+                       style="width:50px;height:50px;">
+                    <i class="fa fa-file-invoice fa-lg text-success"></i>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="card-footer bg-transparent border-top-0 text-muted py-2" style="font-size:12px;">
+              Transacciones procesadas
+            </div>
+          </div>
+        </div>
+
+        <div class="col-xl-3 col-lg-6 col-md-6 col-sm-6 col-12">
+          <div class="card">
+            <div class="card-body">
+              <div class="row">
+                <div class="col-8">
+                  <div class="mt-0 text-left">
+                    <p class="mb-0 text-muted" style="font-size:13px;">Ticket Promedio</p>
+                    <h3 class="mb-0 mt-1 text-dark font-weight-bold" id="kpi-ticket">
+                      <span class="text-muted"><i class="fa fa-spinner fa-spin"></i></span>
+                    </h3>
+                  </div>
+                </div>
+                <div class="col-4 text-right">
+                  <div class="overview-icon bg-warning-transparent rounded-circle d-inline-flex align-items-center justify-content-center"
+                       style="width:50px;height:50px;">
+                    <i class="fa fa-receipt fa-lg text-warning"></i>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="card-footer bg-transparent border-top-0 text-muted py-2" style="font-size:12px;">
+              Promedio por factura
+            </div>
+          </div>
+        </div>
+
+        <div class="col-xl-3 col-lg-6 col-md-6 col-sm-6 col-12">
+          <div class="card">
+            <div class="card-body">
+              <div class="row">
+                <div class="col-8">
+                  <div class="mt-0 text-left">
+                    <p class="mb-0 text-muted" style="font-size:13px;">Clientes Únicos</p>
+                    <h3 class="mb-0 mt-1 text-dark font-weight-bold" id="kpi-clientes">
+                      <span class="text-muted"><i class="fa fa-spinner fa-spin"></i></span>
+                    </h3>
+                  </div>
+                </div>
+                <div class="col-4 text-right">
+                  <div class="overview-icon bg-danger-transparent rounded-circle d-inline-flex align-items-center justify-content-center"
+                       style="width:50px;height:50px;">
+                    <i class="fa fa-users fa-lg text-danger"></i>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="card-footer bg-transparent border-top-0 text-muted py-2" style="font-size:12px;">
+              Con compras en el período
+            </div>
+          </div>
+        </div>
+
+      </div><!-- /KPI Cards -->
+
+      <!-- Gráficas -->
+      <div class="row">
+
+        <div class="col-xl-8 col-lg-12">
+          <div class="card">
+            <div class="card-header border-bottom-0">
+              <h3 class="card-title">Ventas por Día</h3>
+            </div>
+            <div class="card-body pt-0">
+              <div style="height:280px;position:relative;">
+                <canvas id="chart-ventas-dia"></canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-xl-4 col-lg-12">
+          <div class="card">
+            <div class="card-header border-bottom-0">
+              <h3 class="card-title">Formas de Pago</h3>
+            </div>
+            <div class="card-body pt-0">
+              <div style="height:280px;position:relative;">
+                <canvas id="chart-formas-pago"></canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div><!-- /Gráficas -->
+
+      <!-- Tablas Top -->
+      <div class="row">
+
+        <div class="col-xl-6 col-lg-12">
+          <div class="card">
+            <div class="card-header border-bottom">
+              <h3 class="card-title">
+                <i class="fa fa-boxes mr-2 text-primary"></i>Top 10 Productos
+              </h3>
+            </div>
+            <div class="card-body p-0">
+              <div class="table-responsive">
+                <table id="tabla-top-productos" class="table table-hover table-sm mb-0">
+                  <thead class="thead-light">
+                    <tr>
+                      <th style="width:30px;">#</th>
+                      <th>Producto</th>
+                      <th class="text-right" style="width:80px;">Unid.</th>
+                      <th class="text-right" style="width:120px;">Total</th>
+                      <th style="width:100px;">Participación</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td colspan="5" class="text-center text-muted py-4">
+                        <i class="fa fa-spinner fa-spin mr-1"></i> Cargando...
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-xl-6 col-lg-12">
+          <div class="card">
+            <div class="card-header border-bottom">
+              <h3 class="card-title">
+                <i class="fa fa-crown mr-2 text-warning"></i>Top 10 Clientes
+              </h3>
+            </div>
+            <div class="card-body p-0">
+              <div class="table-responsive">
+                <table id="tabla-top-clientes" class="table table-hover table-sm mb-0">
+                  <thead class="thead-light">
+                    <tr>
+                      <th style="width:30px;">#</th>
+                      <th>Cliente</th>
+                      <th class="text-center" style="width:70px;">Facts.</th>
+                      <th class="text-right" style="width:120px;">Total</th>
+                      <th class="text-right" style="width:110px;">Ticket Prom.</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td colspan="5" class="text-center text-muted py-4">
+                        <i class="fa fa-spinner fa-spin mr-1"></i> Cargando...
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div><!-- /Tablas -->
+
+    </div><!-- /main-container -->
+  </div><!-- /side-app -->
+</div><!-- /main-content -->
+
+<%- include('../partials/scripts') %>

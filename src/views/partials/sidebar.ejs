@@ -1,0 +1,93 @@
+<%
+  const rol     = usuario.rol;
+  const ruta    = locals.pagina || '';
+  const esAdmin      = rol === 'admin';
+  const esGerente    = rol === 'gerente' || esAdmin;
+  const esSupervisor = rol === 'supervisor' || esGerente;
+  const esVendedor   = rol === 'vendedor';
+  const esAlmacen    = rol === 'almacen';
+%>
+
+<aside class="app-sidebar">
+  <div class="app-sidebar__user">
+    <div class="d-flex align-items-center p-3">
+      <div class="mr-3">
+        <span class="avatar avatar-md rounded-circle bg-primary text-white d-flex align-items-center justify-content-center"
+              style="width:40px;height:40px;font-size:18px;">
+          <%= usuario.nombre.charAt(0).toUpperCase() %>
+        </span>
+      </div>
+      <div>
+        <div class="font-weight-bold text-dark text-sm"><%= usuario.nombre %></div>
+        <div class="text-muted text-xs text-capitalize"><%= usuario.rol %></div>
+      </div>
+    </div>
+  </div>
+
+  <ul class="side-menu">
+
+    <!-- Overview — admin, gerente, supervisor -->
+    <% if (esSupervisor || esAdmin || esGerente) { %>
+    <li class="slide <%= ruta === 'overview' ? 'active' : '' %>">
+      <a class="side-menu__item" href="/">
+        <i class="side-menu__icon fa fa-tachometer"></i>
+        <span class="side-menu__label">Overview</span>
+      </a>
+    </li>
+    <% } %>
+
+    <!-- Vendedores — todos excepto almacén -->
+    <% if (!esAlmacen) { %>
+    <li class="slide <%= ruta === 'vendedores' ? 'active' : '' %>">
+      <a class="side-menu__item" href="/vendedores">
+        <i class="side-menu__icon fa fa-users"></i>
+        <span class="side-menu__label">Vendedores</span>
+      </a>
+    </li>
+    <% } %>
+
+    <!-- Cajeros — supervisor, gerente, admin -->
+    <% if (esSupervisor) { %>
+    <li class="slide <%= ruta === 'cajeros' ? 'active' : '' %>">
+      <a class="side-menu__item" href="/cajeros">
+        <i class="side-menu__icon fa fa-cash-register"></i>
+        <span class="side-menu__label">Cajeros</span>
+      </a>
+    </li>
+    <% } %>
+
+    <!-- Productos — supervisor, gerente, admin, almacén -->
+    <% if (esSupervisor || esAlmacen) { %>
+    <li class="slide <%= ruta === 'productos' ? 'active' : '' %>">
+      <a class="side-menu__item" href="/productos">
+        <i class="side-menu__icon fa fa-boxes"></i>
+        <span class="side-menu__label">Productos</span>
+      </a>
+    </li>
+    <% } %>
+
+    <!-- Clientes — gerente, admin -->
+    <% if (esGerente) { %>
+    <li class="slide <%= ruta === 'clientes' ? 'active' : '' %>">
+      <a class="side-menu__item" href="/clientes">
+        <i class="side-menu__icon fa fa-address-book"></i>
+        <span class="side-menu__label">Clientes</span>
+      </a>
+    </li>
+    <% } %>
+
+    <!-- Separador solo para admin -->
+    <% if (esAdmin) { %>
+    <li class="side-menu__label1 mt-3">
+      <small class="text-muted text-uppercase" style="font-size:10px;padding-left:20px;">Administración</small>
+    </li>
+    <li class="slide <%= ruta === 'usuarios' ? 'active' : '' %>">
+      <a class="side-menu__item" href="/usuarios">
+        <i class="side-menu__icon fa fa-user-cog"></i>
+        <span class="side-menu__label">Usuarios</span>
+      </a>
+    </li>
+    <% } %>
+
+  </ul>
+</aside>
