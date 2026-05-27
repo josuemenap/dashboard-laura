@@ -163,10 +163,11 @@ async function dropAndCreate(pool, tableName, columns) {
     `IF OBJECT_ID('dbo.[${tableName}]','U') IS NOT NULL DROP TABLE dbo.[${tableName}]`
   );
 
-  const defs = columns.map(c => {
-    const nullable = c.IS_NULLABLE === 'YES' ? 'NULL' : 'NOT NULL';
-    return `  [${c.COLUMN_NAME}] ${toDdl(c)} ${nullable}`;
-  });
+  const defs = columns.map(c =>
+    // Tablas espejo de failover: siempre NULL — MySQL puede tener NULLs en columnas
+    // declaradas NOT NULL cuando strict_mode está deshabilitado. MSSQL es más estricto.
+    `  [${c.COLUMN_NAME}] ${toDdl(c)} NULL`
+  );
 
   await pool.request().query(
     `CREATE TABLE dbo.[${tableName}] (\n${defs.join(',\n')}\n)`
@@ -193,7 +194,7 @@ async function copyData(mysqlConn, mssqlPool, dbName, tableName, columns) {
     tbl.create = false;
 
     columns.forEach(c =>
-      tbl.columns.add(c.COLUMN_NAME, toBulk(c), { nullable: c.IS_NULLABLE === 'YES' })
+      tbl.columns.add(c.COLUMN_NAME, toBulk(c), { nullable: true }) // todas NULL en tabla espejo
     );
 
     rows.forEach(row =>

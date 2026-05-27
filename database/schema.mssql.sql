@@ -69,6 +69,22 @@ VALUES ('Administrador', 'admin@empresa.com',
 GO
 
 -- ============================================================
--- TABLAS DE ANÁLISIS DEL DASHBOARD (exclusivas, no en MySQL)
--- Agregar aquí futuras tablas propias: alertas, metas, config.
+-- HISTORIAL DE SINCRONIZACION (una fila por ejecucion de sync)
+-- ============================================================
+
+IF OBJECT_ID('sync_log','U') IS NULL
+CREATE TABLE sync_log (
+  id           INT IDENTITY(1,1) PRIMARY KEY,
+  ejecutado_at DATETIME NOT NULL DEFAULT GETDATE(),
+  duracion_seg FLOAT        NULL,
+  tablas_ok    INT      NOT NULL DEFAULT 0,
+  tablas_error INT      NOT NULL DEFAULT 0,
+  filas_nuevas INT      NOT NULL DEFAULT 0,
+  resumen      VARCHAR(MAX) NULL
+);
+GO
+
+-- ============================================================
+-- TABLAS DE ANALISIS DEL DASHBOARD (exclusivas, no en MySQL)
+-- Agregar aqui futuras tablas propias: alertas, metas, config.
 -- ============================================================

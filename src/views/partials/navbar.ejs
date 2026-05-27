@@ -13,20 +13,6 @@
   </form>
 
   <ul class="navbar-nav navbar-right">
-    <!-- Indicador de BD -->
-    <li class="nav-item d-none d-lg-block mr-2 my-auto">
-      <% if (locals.dbStatus) { %>
-        <% if (dbStatus.fuenteActiva === 'mysql') { %>
-          <span class="badge badge-success badge-pill">
-            <i class="fa fa-database mr-1"></i> MySQL activo
-          </span>
-        <% } else { %>
-          <span class="badge badge-warning badge-pill">
-            <i class="fa fa-database mr-1"></i> MSSQL (failover)
-          </span>
-        <% } %>
-      <% } %>
-    </li>
 
     <!-- Usuario activo -->
     <li class="dropdown">

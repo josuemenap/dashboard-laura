@@ -14,6 +14,10 @@ Dirigido a la gerencia y administración de la empresa con acceso por roles.
 
 ## Estado actual
 - ✅ Overview/Ventas funcional — MSSQL + MySQL conectados, login operativo
+- ✅ MSSQL local es ahora la fuente primaria de lectura; MySQL actua como fallback de lectura
+- ✅ Failover MSSQL 100% operativo — 215 tablas copiadas (109 tsido_logic + 106 tsido_logic_ghio)
+- ✅ Sync incremental activo — se ejecuta automaticamente cada dia a las 22:00
+- ✅ Tabla `sync_log` en `dashboard_laura` — registra cada ejecucion del sync
 
 ---
 
@@ -52,17 +56,21 @@ MSSQL Express
 - `queryEmpresa()` conecta al pool correcto (`tsido_logic` o `tsido_logic_ghio`) y ejecuta la misma query sin prefijo de BD.
 - Las tablas del dashboard (`usuarios`, `roles`) viven en `dashboard_laura` y nunca hacen failover.
 
-### Estrategia: Escritura dual + Failover de lectura
+### Estrategia: Lectura local + Sync incremental nocturno
 
 ```
   App Node.js
       │
-      ├─► ESCRIBE en ambas (MySQL + MSSQL) en cada operación de negocio
+      ├─► LEE de MSSQL local (primario — datos de negocio sin carga de red)
+      │        └─ Si MSSQL no responde ──► LEE de MySQL (fallback)
       │
-      ├─► LEE de MySQL (primaria — datos de negocio)
-      │        └─ Si MySQL no responde ──► LEE de MSSQL (failover)
+      ├─► LEE/ESCRIBE siempre en MSSQL (datos del dashboard: usuarios, roles)
       │
-      └─► LEE/ESCRIBE siempre en MSSQL (datos del dashboard: usuarios, roles)
+      └─► SYNC NOCTURNO (22:00 diario via scheduler.js)
+               └─ sync-incremental.js: MySQL → MSSQL
+                    ├─ Tablas con PK auto-inc → solo filas nuevas (cursor por PK)
+                    ├─ Tablas sin PK auto-inc → full sync si COUNT difiere
+                    └─ Tablas ausentes       → crear + full copy inicial
 ```
 
 ### Lógica de failover (`src/utils/db.js`)

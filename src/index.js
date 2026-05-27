@@ -2,7 +2,8 @@ require('dotenv').config();
 const express        = require('express');
 const session        = require('express-session');
 const path           = require('path');
-const { initConnections } = require('./utils/db');
+const { initConnections, getDbStatus } = require('./utils/db');
+const { programarSync }                = require('./utils/scheduler');
 
 const authRoutes      = require('./routes/auth');
 const indexRoutes     = require('./routes/index');
@@ -32,6 +33,12 @@ app.use(session({
   }
 }));
 
+// dbStatus disponible en todas las vistas sin pasarlo por cada controlador
+app.use((req, res, next) => {
+  res.locals.dbStatus = getDbStatus();
+  next();
+});
+
 app.use('/auth',       authRoutes);
 app.use('/',           indexRoutes);
 app.use('/vendedores', vendedoresRoutes);
@@ -55,6 +62,7 @@ app.use((err, req, res, next) => {
 
 async function start() {
   await initConnections();
+  programarSync();
   app.listen(PORT, () => {
     console.log(`\n🚀  DashBoard Laura en: http://localhost:${PORT}`);
     console.log(`📌  Entorno: ${process.env.NODE_ENV || 'development'}\n`);

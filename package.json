@@ -8,6 +8,7 @@
     "dev": "nodemon src/index.js",
     "setup": "node src/utils/setup-db.js",
     "sync": "node src/utils/sync-erp.js",
+    "sync:inc": "node src/utils/sync-incremental.js",
     "validate": "node src/utils/validate-erp.js",
     "lint": "eslint src/"
   },

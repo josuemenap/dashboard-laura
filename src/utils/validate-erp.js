@@ -177,7 +177,9 @@ async function cargarTabla(mysqlConn, mssqlPool, dbName, tableName) {
     `IF OBJECT_ID('dbo.[${tableName}]','U') IS NOT NULL DROP TABLE dbo.[${tableName}]`
   );
   const defs = columns.map(c =>
-    `  [${c.COLUMN_NAME}] ${toDdl(c)} ${c.IS_NULLABLE === 'YES' ? 'NULL' : 'NOT NULL'}`
+    // Tablas espejo de failover: siempre NULL — MySQL puede tener NULLs en columnas
+    // declaradas NOT NULL cuando strict_mode está deshabilitado. MSSQL es más estricto.
+    `  [${c.COLUMN_NAME}] ${toDdl(c)} NULL`
   );
   await mssqlPool.request().query(
     `CREATE TABLE dbo.[${tableName}] (\n${defs.join(',\n')}\n)`
@@ -200,7 +202,7 @@ async function cargarTabla(mysqlConn, mssqlPool, dbName, tableName) {
     const tbl = new sql.Table(`[${tableName}]`);
     tbl.create = false;
     columns.forEach(c =>
-      tbl.columns.add(c.COLUMN_NAME, toBulk(c), { nullable: c.IS_NULLABLE === 'YES' })
+      tbl.columns.add(c.COLUMN_NAME, toBulk(c), { nullable: true }) // todas NULL en tabla espejo
     );
     rows.forEach(row =>
       tbl.rows.add(...columns.map(c => clean(row[c.COLUMN_NAME], c.DATA_TYPE)))
@@ -278,16 +280,19 @@ async function validarYReparar(mysqlConn, mssqlPool, dbName) {
           `  ${item.nombre.padEnd(42)} intento ${intento}/${MAX_REINTENTOS}... `
         );
         try {
-          const copiado = await cargarTabla(mysqlConn, mssqlPool, dbName, item.nombre);
-          const msNuevo = await getMssqlCount(mssqlPool, item.nombre);
-          if (msNuevo === item.myCount) {
+          const copiado  = await cargarTabla(mysqlConn, mssqlPool, dbName, item.nombre);
+          const msNuevo  = await getMssqlCount(mssqlPool, item.nombre);
+          const myActual = await getMysqlCount(mysqlConn, dbName, item.nombre); // conteo vivo — MySQL puede crecer
+          if (msNuevo === myActual) {
             console.log(`✅  ${copiado.toLocaleString('es-DO')} filas`);
+            item.myCount = myActual;
             item.msCount = msNuevo;
             item.ok      = true;
             exito = true;
             break;
           } else {
-            console.log(`⚠️  aún ${msNuevo}/${item.myCount} — reintentando`);
+            console.log(`⚠️  aún MS:${msNuevo} / MY:${myActual} — reintentando`);
+            item.myCount = myActual; // actualizar para siguiente intento
           }
         } catch (err) {
           console.log(`❌  ${err.message.slice(0, 60)}`);
@@ -306,12 +311,13 @@ async function validarYReparar(mysqlConn, mssqlPool, dbName) {
 
   let okFinal = 0, failFinal = 0;
   for (const r of reporte) {
-    const msCount = await getMssqlCount(mssqlPool, r.nombre);
-    const ok = msCount === r.myCount;
+    const msCount  = await getMssqlCount(mssqlPool, r.nombre);
+    const myActual = await getMysqlCount(mysqlConn, dbName, r.nombre); // conteo vivo
+    const ok = msCount === myActual;
     ok ? okFinal++ : failFinal++;
     if (!ok) {
       console.log(
-        `  ❌  ${r.nombre.padEnd(42)} MY:${r.myCount.toLocaleString('es-DO')}  MS:${msCount >= 0 ? msCount.toLocaleString('es-DO') : 'AUSENTE'}`
+        `  ❌  ${r.nombre.padEnd(42)} MY:${myActual.toLocaleString('es-DO')}  MS:${msCount >= 0 ? msCount.toLocaleString('es-DO') : 'AUSENTE'}`
       );
     }
   }

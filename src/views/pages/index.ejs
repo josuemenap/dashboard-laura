@@ -16,15 +16,17 @@
           </ol>
         </div>
         <div class="page-rightheader ml-auto d-flex align-items-center">
-          <% if (dbStatus && dbStatus.mysql === 'online') { %>
-            <span class="badge badge-success px-3 py-2 mr-1">
-              <i class="fa fa-database mr-1"></i> MySQL Activo
-            </span>
-          <% } else { %>
-            <span class="badge badge-warning px-3 py-2 mr-1">
-              <i class="fa fa-exclamation-triangle mr-1"></i> MSSQL Failover
-            </span>
-          <% } %>
+          <% const _mssqlOk = dbStatus && dbStatus.mssql_logic === 'online' && dbStatus.mssql_ghio === 'online'; %>
+          <% const _mysqlOk = dbStatus && dbStatus.mysql === 'online'; %>
+          <% const _fuente  = dbStatus && dbStatus.fuenteActiva; %>
+          <span class="badge <%= _mssqlOk ? 'badge-success' : 'badge-danger' %> px-3 py-2 mr-2">
+            <i class="fa fa-server mr-1"></i>
+            MSSQL Local<%= _fuente === 'mssql' ? ' (Activo)' : '' %>
+          </span>
+          <span class="badge <%= _mysqlOk ? 'badge-primary' : 'badge-secondary' %> px-3 py-2">
+            <i class="fa fa-database mr-1"></i>
+            MySQL TSI<%= _fuente === 'mysql' ? ' (Activo)' : '' %>
+          </span>
         </div>
       </div>
 
@@ -57,6 +59,9 @@
                 </button>
                 <span id="kpi-loader" class="ml-3 mb-2 text-muted" style="display:none;font-size:13px;">
                   <i class="fa fa-spinner fa-spin mr-1"></i> Cargando...
+                </span>
+                <span id="filtro-error" class="ml-3 mb-2 text-danger" style="display:none;font-size:13px;">
+                  <i class="fa fa-exclamation-circle mr-1"></i><span id="filtro-error-msg"></span>
                 </span>
               </form>
             </div>
@@ -158,9 +163,9 @@
                   </div>
                 </div>
                 <div class="col-4 text-right">
-                  <div class="overview-icon bg-danger-transparent rounded-circle d-inline-flex align-items-center justify-content-center"
+                  <div class="overview-icon bg-info-transparent rounded-circle d-inline-flex align-items-center justify-content-center"
                        style="width:50px;height:50px;">
-                    <i class="fa fa-users fa-lg text-danger"></i>
+                    <i class="fa fa-users fa-lg text-info"></i>
                   </div>
                 </div>
               </div>

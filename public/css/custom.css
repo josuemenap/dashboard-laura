@@ -5,15 +5,18 @@
    ================================================================ */
 
 /* --- KPI Cards: íconos con fondo de color tenue --- */
+/* Colores derivados de los que el theme Asta redefine para text-* en style.css:
+   primary=#3454f5  success=#01cf6b  warning=#fe7100  danger=#fa292e  info=#01b8ff */
 .overview-icon {
   width: 50px;
   height: 50px;
   font-size: 20px;
 }
-.bg-primary-transparent { background-color: rgba(75, 124, 243, 0.12); }
-.bg-success-transparent { background-color: rgba(52, 168, 83,  0.12); }
-.bg-warning-transparent { background-color: rgba(255, 187, 68, 0.12); }
-.bg-danger-transparent  { background-color: rgba(252, 90,  90,  0.12); }
+.bg-primary-transparent { background-color: rgba(52,  84,  245, 0.12); }
+.bg-success-transparent { background-color: rgba(1,   207, 107, 0.12); }
+.bg-warning-transparent { background-color: rgba(254, 113, 0,   0.12); }
+.bg-danger-transparent  { background-color: rgba(250, 41,  46,  0.12); }
+.bg-info-transparent    { background-color: rgba(1,   184, 255, 0.12); }
 
 /* --- Tabla: limitar ancho de nombres largos --- */
 #tabla-top-productos td:nth-child(2),
@@ -27,10 +30,13 @@
 /* --- Barra de progreso mínima --- */
 .progress-xs { height: 5px; }
 
-/* --- Spinner fade-in suave en KPI cards --- */
+/* --- Valor principal de KPI cards ---
+   Asta es tema oscuro: card bg #0e1746, texto body #bfc8f5.
+   .text-dark (#3f4256) es ilegible sobre card oscura — se fuerza blanco. */
 #kpi-ventas, #kpi-facturas, #kpi-ticket, #kpi-clientes {
   min-height: 36px;
   transition: opacity 0.2s ease;
+  color: #fff !important;
 }
 
 /* --- Breadcrumb sin fondo en modo claro --- */

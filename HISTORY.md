@@ -3,6 +3,46 @@
 
 ---
 
+## [2026-05-26] — Lectura local + sync incremental + scheduler 22:00
+
+### Cambios de arquitectura
+- Accion: `src/utils/db.js` — invertida prioridad de lectura: MSSQL local es ahora la fuente primaria; MySQL actua como fallback solo si los pools MSSQL ERP no estan disponibles.
+- Accion: `getDbStatus()` actualizado — `fuenteActiva` ahora refleja `'mssql'` (normal) vs `'mysql'` (fallback) vs `'sin_datos'`.
+
+### Nuevo sync incremental
+- Accion: `src/utils/sync-incremental.js` creado — reemplaza el drop/recreate total por:
+  - Tablas con PK auto-increment: cursor por PK (`WHERE pk > maxMssqlPk`) — solo filas nuevas.
+  - Tablas sin PK auto-inc: compara COUNT; si difiere, hace full sync de esa tabla (son tablas pequenas).
+  - Tablas ausentes en MSSQL: crea + full copy inicial.
+- Accion: `database/schema.mssql.sql` — agregada tabla `sync_log` (una fila por ejecucion, guarda duracion/tablas/filas/resumen JSON).
+- Accion: `package.json` — agregado script `sync:inc` para ejecutar el sync incremental manualmente.
+
+### Scheduler automatico
+- Accion: `src/utils/scheduler.js` creado — programa el sync incremental todos los dias a las 22:00 usando `setTimeout` nativo (sin dependencias nuevas).
+- Accion: `src/index.js` — importa y llama `programarSync()` al arrancar el servidor; al iniciar muestra la hora de la proxima sincronizacion.
+
+### Notas
+- `npm run sync` (sync-erp.js) sigue disponible para hacer un sync full manual si se necesita.
+- La tabla `sync_log` se crea automaticamente en el primer `npm run sync:inc` (no requiere re-ejecutar setup).
+
+---
+
+## [2026-05-26] — Indicadores de estado dual en Overview
+
+- Accion: `src/index.js` — `getDbStatus()` expuesto como middleware global en `res.locals.dbStatus`; todas las vistas tienen acceso sin pasarlo por cada controlador.
+- Accion: `src/views/pages/index.ejs` — badges "MSSQL Local" y "MySQL TSI" colocados en `page-rightheader` (arriba a la derecha del titulo de pagina); el badge de la fuente activa muestra "(Activo)".
+- Accion: `src/views/partials/navbar.ejs` — eliminado el badge unico de BD del navbar; navbar queda limpio con solo usuario y dropdown.
+
+---
+
+## [2026-05-26] — Correccion: MSSQL fallaba silenciosamente por sintaxis LIMIT
+
+- Causa: las queries en `Venta.js` usan `LIMIT ?` (MySQL). El adaptador de `queryEmpresa()` no lo convertia, causando error de sintaxis en MSSQL. El `catch` atrapaba el error y caia al fallback MySQL, haciendo que MySQL siguiera siendo la fuente efectiva.
+- Corrección: agregada conversion `LIMIT N / LIMIT @pN` → `OFFSET 0 ROWS FETCH NEXT N ROWS ONLY` en la cadena de transformacion de `queryEmpresa()` en `src/utils/db.js`.
+- Resultado: todas las queries (incluyendo `porCliente` y `porProducto`) se ejecutan ahora en MSSQL local.
+
+---
+
 ## [2026-05-25] — Arquitectura diseñada, proyecto pendiente de implementar
 
 ### Decisiones de arquitectura
@@ -59,6 +99,80 @@
 - Corrección: Buffer para BLOB/BINARY se pasaba como primer byte — corregido para pasar Buffer completo; solo BIT(1) usa `val[0]`.
 - Corrección: BATCH aumentado de 500 a 2000 filas para mejor throughput en tablas millonarias.
 - Estado: sync en ejecución — `sys_log` (1.46M filas) es la tabla más grande de `tsido_logic`.
+
+## [2026-05-26] — Sync y validación ERP completados — Failover 100% operativo
+
+### Resultado final
+- ✅ `tsido_logic`: 109 tablas correctamente copiadas y validadas
+- ✅ `tsido_logic_ghio`: 106 tablas correctamente copiadas y validadas
+- ✅ **215 tablas totales — 0 errores** — failover 100% operativo
+
+### Correcciones en `src/utils/validate-erp.js`
+- Corrección: ~~comparación contra conteo cacheado del Paso 2~~ → re-consulta MySQL en vivo (`getMysqlCount` fresco) en el loop de reintentos y en PASO 5. Evita falsos negativos cuando MySQL crece durante la validación (`sys_movimientos_inv_detalle`: 611K→875K mientras corría).
+- Corrección: ~~`nullable: c.IS_NULLABLE === 'YES'`~~ → `nullable: true` en `tbl.columns.add()` — el bulk insert debe reflejar que la tabla física tiene todas las columnas como NULL.
+- Corrección: ~~DDL con `NOT NULL` del schema de MySQL~~ → siempre `NULL` en tablas espejo. MySQL con `strict_mode` deshabilitado permite NULLs en columnas declaradas NOT NULL; MSSQL rechaza el insert (`Cannot insert NULL into 'RecibidoFecha'`).
+
+### Correcciones en `src/utils/sync-erp.js`
+- Corrección: ~~`nullable: c.IS_NULLABLE === 'YES'`~~ → `nullable: true` en bulk insert — alineado con DDL nullable.
+- Corrección: ~~DDL `NOT NULL` copiado del schema MySQL~~ → siempre `NULL` en tablas espejo.
+
+### Errores encontrados y resueltos durante el proceso
+- `sys_movimientos_ctb_detalle` (`tsido_logic`): sync interrumpido a 340K/712K → reparado por validate.
+- 43 tablas de `tsido_logic` ausentes (sync cortado): reparadas automáticamente por el protocolo.
+- `sys_movimientos_ftm_detalle` (`tsido_logic_ghio`): `Cannot insert NULL into 'RecibidoFecha'` → resuelto con DDL nullable.
+- `sys_movimientos_ftm_detalle` intento 2: `Invalid column type from bcp client for colid 1` → resuelto con `nullable: true` en sql.Table.
+
+---
+
+## [2026-05-26] — Alineación completa de colores al Theme Asta (comparación directa)
+
+### Diagnóstico
+- El Theme Asta es OSCURO: body `#242b50`, cards `#0e1746`, texto body `#bfc8f5`.
+- Laura usaba colores de tema claro en custom.css y overview.js, provocando texto invisible sobre fondo oscuro.
+
+### Correcciones
+- Corrección: ~~KPI color `#111` (negro)~~ → `#fff` (blanco) — negro es invisible sobre card `#0e1746`.
+- Corrección: ~~`Chart.defaultFontColor = '#555'`~~ → `#9ba5c5` (entre `#7c82a2` muted y `#bfc8f5` body de Asta).
+- Corrección: ~~`defaultFontFamily = 'Segoe UI'`~~ → `'Nunito', sans-serif` (font body de Asta).
+- Corrección: ~~chart legend `fontColor: '#444'`~~ → `#bfc8f5` (texto body de Asta).
+- Corrección: ~~chart ticks `fontColor: '#555'`~~ → `#9ba5c5`.
+- Corrección: ~~chart gridlines `#f0f0f0` (blanco sólido)~~ → `rgba(255,255,255,0.07)` (estilo border de Asta para tema oscuro).
+- Corrección: ~~COLORES de gráficas `['#4B7CF3','#FC5A5A',...]` (colores inventados)~~ → `['#3454f5','#fa292e','#01cf6b','#fe7100',...]` (extraídos directamente de `bg-*` en style.css de Asta).
+- Acción: `DESIGN_GUIDE.md` — sección 0 agregada con paleta completa de Asta como fuente de verdad (fondos, texto, bg-*, font).
+
+---
+
+## [2026-05-26] — Valor KPI opaco y colores de iconos desalineados corregidos
+
+- Corrección: ~~`.text-dark` del theme = `#3f4256` (gris-azulado, 54% menos saturado que negro)~~ → `#kpi-ventas/facturas/ticket/clientes` forzados a `color: #111 !important` en `custom.css`.
+- Corrección: ~~`bg-*-transparent` derivados de colores Bootstrap base~~ → actualizados a los colores reales que el theme Asta redefine en `style.css` (`primary=#3454f5`, `success=#01cf6b`, `warning=#fe7100`, `danger=#fa292e`, `info=#01b8ff`). Ahora fondo e ícono son exactamente del mismo tono.
+- Nota: `text-warning` en este theme es naranja (`#fe7100`), no amarillo.
+
+---
+
+## [2026-05-26] — Textos opacos en gráficos corregidos
+
+- Corrección: ~~`Chart.defaults.global.defaultFontColor` = `rgba(0,0,0,0.54)`~~ (default Chart.js 2.x, 54% opacidad) → sobreescrito a `#555` globalmente al inicio de `overview.js`.
+- Acción: `Chart.defaults.global.defaultFontFamily` definido con la fuente del theme para consistencia.
+- Acción: `fontColor: '#444'` agregado explícitamente en `legend.labels` de ambos gráficos (línea y donut).
+- Acción: `fontColor: '#555'` agregado en `ticks` del eje X e Y del gráfico de línea.
+- Verificado: montos en chart son correctos — `SUM(TotalNeto)` del ERP, consolidado server-side con `Number()`, formateado client-side con `fmtMoneda`.
+
+---
+
+## [2026-05-26] — Validación UI: gráficos, colores y textos
+
+- Acción: `public/js/overview.js` — agregado `NOMBRE_EMPRESA` para mapear nombres de BD a nombres legibles ("Principal" / "Ghio"); aplicado en etiqueta de datasets del gráfico de línea.
+- Corrección: ~~labels de gráfico mostraban `tsido_logic` / `tsido_logic_ghio`~~ → ahora muestran "Principal" / "Ghio".
+- Corrección: ~~KPI "Clientes Únicos" usaba `bg-danger-transparent` / `text-danger` (rojo)~~ → cambiado a `bg-info-transparent` / `text-info`; rojo se reserva para errores.
+- Acción: `public/css/custom.css` — agregada clase `.bg-info-transparent` (`rgba(23, 162, 184, 0.12)`).
+- Corrección: ~~`alert()` nativo para validar fechas vacías~~ → reemplazado por `mostrarErrorFiltro()` que muestra span `#filtro-error` inline y desaparece en 4 s.
+- Acción: `src/views/pages/index.ejs` — agregado span `#filtro-error` / `#filtro-error-msg` junto al loader.
+- Corrección: ~~segmentos del donut "Formas de Pago" en orden arbitrario~~ → ordenados de mayor a menor antes de renderizar.
+- Corrección: ~~variable `parent` no usada en `mostrarSinDatos`~~ → eliminada.
+- Acción: `DESIGN_GUIDE.md` — creado documento de referencia de paleta, tipos de gráfica, KPI cards, tablas y estados de carga.
+
+---
 
 ## [2026-05-25] — Arquitectura MSSQL rediseñada: 3 bases de datos separadas
 

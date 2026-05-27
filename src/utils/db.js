@@ -118,21 +118,49 @@ async function writeDashboard(query, inputs = {}) {
   return req.query(query);
 }
 
-// ── Consulta multi-empresa (MySQL → failover MSSQL por BD) ────────────────────
+// ── Consulta multi-empresa (MSSQL local primario → MySQL fallback) ────────────
 //
 // queryTemplate: string con {{DB}} y {{EMPRESA}} como placeholders.
-//   En MySQL  → {{DB}} se reemplaza por `tsido_logic` (con backticks, cross-DB).
-//   En MSSQL  → {{DB}} se elimina porque cada pool ya está conectado a su BD.
+//   En MSSQL  → {{DB}} se elimina (cada pool ya esta en su BD).
+//   En MySQL  → {{DB}} se reemplaza por `tsido_logic` (cross-DB con backticks).
 //
 // empresa: 'tsido_logic' | 'tsido_logic_ghio' | 'ambas'
-// params : array de valores para los ? posicionales (se repiten por cada empresa).
+// params : array de valores para los ? posicionales.
 
 async function queryEmpresa(queryTemplate, params = [], empresa = 'ambas') {
   const dbs = empresa === 'ambas'
     ? Object.keys(DB_EMPRESAS)
     : [empresa];
 
-  // ── MySQL (primario) ──────────────────────────────────────────────────────
+  // ── MSSQL local (primario — lectura local, sin carga de red al ERP) ─────────
+  const mssqlReady = dbs.every(db => mssqlPools[db]);
+  if (mssqlReady) {
+    try {
+      const allRows = [];
+      for (const db of dbs) {
+        const pool = mssqlPools[db];
+        let idx = 0;
+        const mssqlQuery = queryTemplate
+          .replace(/\{\{DB\}\}\./g,      '')
+          .replace(/\{\{DB\}\}/g,        '')
+          .replace(/`/g,                 '')
+          .replace(/\{\{EMPRESA\}\}/g,   DB_EMPRESAS[db])
+          .replace(/\?/g,                () => `@p${idx++}`)
+          // LIMIT N / LIMIT @pN → MSSQL FETCH (requiere ORDER BY previo)
+          .replace(/\bLIMIT\s+(@p\d+|\d+)\b/gi, 'OFFSET 0 ROWS FETCH NEXT $1 ROWS ONLY');
+
+        const req = pool.request();
+        params.forEach((v, i) => req.input(`p${i}`, v));
+        const result = await req.query(mssqlQuery);
+        allRows.push(...result.recordset);
+      }
+      return allRows;
+    } catch (err) {
+      console.warn('⚠️   MSSQL read falló, activando fallback MySQL:', err.message);
+    }
+  }
+
+  // ── MySQL (fallback — MSSQL no disponible) ────────────────────────────────
   if (mysqlOnline) {
     try {
       const parts = dbs.map(db =>
@@ -145,52 +173,24 @@ async function queryEmpresa(queryTemplate, params = [], empresa = 'ambas') {
       const [rows] = await mysqlPool.query(fullQuery, fullParams);
       return rows;
     } catch (err) {
-      console.warn('⚠️   MySQL read falló, activando failover MSSQL:', err.message);
+      console.warn('⚠️   MySQL fallback también falló:', err.message);
       mysqlOnline = false;
     }
   }
 
-  // ── Failover MSSQL (un pool por BD, sin prefijo de BD en la query) ────────
-  // Cada pool está conectado a su propia BD (tsido_logic o tsido_logic_ghio),
-  // así que las tablas se referencian igual que en MySQL pero sin prefijo.
-  const allRows = [];
-  for (const db of dbs) {
-    const pool = mssqlPools[db];
-    if (!pool) {
-      console.warn(`⚠️   Sin pool MSSQL para ${db} — omitiendo empresa ${DB_EMPRESAS[db]}`);
-      continue;
-    }
-
-    // Adaptar query para MSSQL:
-    //   1. Quitar {{DB}}. (el pool ya está en la BD correcta)
-    //   2. Quitar backticks de MySQL
-    //   3. Reemplazar {{EMPRESA}}
-    //   4. Convertir ? posicionales en @p0, @p1...
-    let idx = 0;
-    const mssqlQuery = queryTemplate
-      .replace(/\{\{DB\}\}\./g,      '')
-      .replace(/\{\{DB\}\}/g,        '')
-      .replace(/`/g,                 '')
-      .replace(/\{\{EMPRESA\}\}/g,   DB_EMPRESAS[db])
-      .replace(/\?/g,                () => `@p${idx++}`);
-
-    const req = pool.request();
-    params.forEach((v, i) => req.input(`p${i}`, v));
-    const result = await req.query(mssqlQuery);
-    allRows.push(...result.recordset);
-  }
-  return allRows;
+  throw new Error(`Sin fuente de datos disponible para empresa: ${empresa}`);
 }
 
 // ── Estado de conexiones (indicador visual en el Overview) ────────────────────
 
 function getDbStatus() {
+  const erpOk = !!(mssqlPools.tsido_logic && mssqlPools.tsido_logic_ghio);
   return {
-    mysql:        mysqlOnline                     ? 'online' : 'offline',
-    mssql_dash:   mssqlPools.dashboard_laura      ? 'online' : 'offline',
-    mssql_logic:  mssqlPools.tsido_logic          ? 'online' : 'offline',
-    mssql_ghio:   mssqlPools.tsido_logic_ghio     ? 'online' : 'offline',
-    fuenteActiva: mysqlOnline                     ? 'mysql'  : 'mssql'
+    mysql:        mysqlOnline                      ? 'online' : 'offline',
+    mssql_dash:   mssqlPools.dashboard_laura       ? 'online' : 'offline',
+    mssql_logic:  mssqlPools.tsido_logic           ? 'online' : 'offline',
+    mssql_ghio:   mssqlPools.tsido_logic_ghio      ? 'online' : 'offline',
+    fuenteActiva: erpOk ? 'mssql' : (mysqlOnline   ? 'mysql'  : 'sin_datos')
   };
 }
 

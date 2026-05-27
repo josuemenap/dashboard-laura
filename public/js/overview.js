@@ -8,7 +8,18 @@
   var graficoLineal = null;
   var graficoDonut  = null;
 
-  var COLORES = ['#4B7CF3', '#FC5A5A', '#34A853', '#FFBB44', '#8B5CF6', '#14B8A6'];
+  // Colores extraídos directamente de bg-* del theme Asta (style.css)
+  var COLORES = ['#3454f5', '#fa292e', '#01cf6b', '#fe7100', '#8B5CF6', '#01b8ff'];
+
+  var NOMBRE_EMPRESA = {
+    'tsido_logic':      'Principal',
+    'tsido_logic_ghio': 'Ghio'
+  };
+
+  // Asta usa fondo oscuro (#0e1746) — el texto de gráficas debe ser claro.
+  // tspan en style.css = #7c82a2 (text-muted de Asta); font = 'Nunito' (body de Asta).
+  Chart.defaults.global.defaultFontColor  = '#9ba5c5';
+  Chart.defaults.global.defaultFontFamily = "'Nunito', sans-serif";
 
   // ---------------------------------------------------------------------------
   // Helpers de formato (cliente-side, sin depender del servidor)
@@ -100,7 +111,7 @@
             return fila ? parseFloat(fila.total || 0) : 0;
           });
           return {
-            label:           emp,
+            label:           NOMBRE_EMPRESA[emp] || emp,
             data:            datos,
             borderColor:     COLORES[i] || '#999',
             backgroundColor: (COLORES[i] || '#999') + '22',
@@ -120,16 +131,17 @@
           options: {
             responsive: true,
             maintainAspectRatio: false,
-            legend: { position: 'top', labels: { boxWidth: 12, fontSize: 12 } },
+            legend: { position: 'top', labels: { boxWidth: 12, fontSize: 12, fontColor: '#bfc8f5' } },
             scales: {
               xAxes: [{
                 gridLines: { display: false },
-                ticks: { fontSize: 11, maxRotation: 45, minRotation: 0, maxTicksLimit: 15 }
+                ticks: { fontSize: 11, fontColor: '#9ba5c5', maxRotation: 45, minRotation: 0, maxTicksLimit: 15 }
               }],
               yAxes: [{
-                gridLines: { color: '#f0f0f0' },
+                gridLines: { color: 'rgba(255,255,255,0.07)' },
                 ticks: {
                   fontSize: 11,
+                  fontColor: '#9ba5c5',
                   callback: function (v) {
                     if (v >= 1000000) return 'RD$ ' + (v / 1000000).toFixed(1) + 'M';
                     if (v >= 1000)    return 'RD$ ' + (v / 1000).toFixed(0) + 'K';
@@ -154,10 +166,9 @@
   }
 
   function mostrarSinDatos(canvasId) {
-    var canvas  = document.getElementById(canvasId);
+    var canvas = document.getElementById(canvasId);
     if (!canvas) return;
-    var ctx     = canvas.getContext('2d');
-    var parent  = canvas.parentElement;
+    var ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle    = '#aaa';
     ctx.font         = '14px sans-serif';
@@ -186,8 +197,12 @@
           mapa[k] = (mapa[k] || 0) + parseFloat(r.total || 0);
         });
 
-        var labels = Object.keys(mapa);
-        var datos  = labels.map(function (k) { return mapa[k]; });
+        var pares = Object.keys(mapa).map(function (k) {
+          return { label: k, valor: mapa[k] };
+        });
+        pares.sort(function (a, b) { return b.valor - a.valor; });
+        var labels = pares.map(function (p) { return p.label; });
+        var datos  = pares.map(function (p) { return p.valor; });
 
         if (graficoDonut) graficoDonut.destroy();
 
@@ -205,7 +220,7 @@
           options: {
             responsive: true,
             maintainAspectRatio: false,
-            legend: { position: 'bottom', labels: { boxWidth: 12, fontSize: 11 } },
+            legend: { position: 'bottom', labels: { boxWidth: 12, fontSize: 11, fontColor: '#bfc8f5' } },
             cutoutPercentage: 65,
             tooltips: {
               callbacks: {
@@ -325,12 +340,19 @@
   // ---------------------------------------------------------------------------
   // Cargar todo en paralelo
   // ---------------------------------------------------------------------------
+  function mostrarErrorFiltro(msg) {
+    $('#filtro-error-msg').text(msg);
+    $('#filtro-error').show();
+    setTimeout(function () { $('#filtro-error').fadeOut(300); }, 4000);
+  }
+
   function cargarTodo() {
     var f = obtenerFiltros();
     if (!f.desde || !f.hasta) {
-      alert('Seleccioná las fechas Desde y Hasta.');
+      mostrarErrorFiltro('Seleccioná las fechas Desde y Hasta.');
       return;
     }
+    $('#filtro-error').hide();
     cargarKpis(f);
     cargarGraficoLineal(f);
     cargarGraficoDonut(f);
