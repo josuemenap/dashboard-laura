@@ -1,5 +1,4 @@
-const Venta        = require('../models/Venta');
-const { getDbStatus } = require('../utils/db');
+const Venta = require('../models/Venta');
 
 function rangoDefecto() {
   const hoy   = new Date();
@@ -17,19 +16,6 @@ function parsearFiltros(query) {
     hasta:   query.hasta   || def.hasta,
     empresa: query.empresa || 'ambas'
   };
-}
-
-async function overview(req, res) {
-  const filtros = rangoDefecto();
-  filtros.empresa = 'ambas';
-  res.render('pages/index', {
-    titulo:       'Overview',
-    pagina:       'overview',
-    usuario:      req.session.usuario,
-    dbStatus:     getDbStatus(),
-    filtros,
-    extraScripts: '<script src="/js/overview.js"></script>'
-  });
 }
 
 // --- Endpoints API ---
@@ -103,4 +89,4 @@ async function apiFormasPago(req, res) {
   }
 }
 
-module.exports = { overview, apiKpis, apiPorDia, apiTopProductos, apiTopClientes, apiFormasPago };
+module.exports = { apiKpis, apiPorDia, apiTopProductos, apiTopClientes, apiFormasPago };

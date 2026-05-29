@@ -112,10 +112,21 @@ async function queryDashboard(query, inputs = {}) {
   return result.recordset;
 }
 
-async function writeDashboard(query, inputs = {}) {
+async function writeDashboard(query, inputs = {}, appUser = null) {
   const req = mssqlPools.dashboard_laura.request();
+
+  // Si viene el usuario de la app, lo inyectamos como CONTEXT_INFO en el mismo
+  // batch para que el trigger TR_usuarios_auditoria pueda leerlo.
+  let finalQuery = query;
+  if (appUser) {
+    const buf = Buffer.alloc(128, 0);
+    Buffer.from(String(appUser).substring(0, 128), 'utf8').copy(buf);
+    req.input('_ctx', buf);
+    finalQuery = `SET CONTEXT_INFO @_ctx;\n${query}`;
+  }
+
   Object.entries(inputs).forEach(([k, v]) => req.input(k, v));
-  return req.query(query);
+  return req.query(finalQuery);
 }
 
 // ── Consulta multi-empresa (MSSQL local primario → MySQL fallback) ────────────

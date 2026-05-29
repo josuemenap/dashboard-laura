@@ -1,19 +1,216 @@
 <%- include('../partials/head', { titulo }) %>
 <%- include('../partials/navbar') %>
 <%- include('../partials/sidebar') %>
+
 <div class="main-content app-content mt-0">
   <div class="side-app">
     <div class="main-container container-fluid">
+
+      <!-- Encabezado -->
       <div class="page-header">
         <div class="page-leftheader">
           <h4 class="page-title"><i class="fa fa-cash-register mr-2"></i>Cajeros</h4>
+          <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="/">Dashboard</a></li>
+            <li class="breadcrumb-item active">Cajeros</li>
+          </ol>
         </div>
       </div>
-      <div class="card"><div class="card-body text-center py-5">
-        <i class="fa fa-cash-register fa-3x text-muted mb-3"></i>
-        <h5 class="text-muted">Módulo Cajeros — próximamente</h5>
-      </div></div>
+
+      <!-- Filtros -->
+      <div class="row">
+        <div class="col-12">
+          <div class="card">
+            <div class="card-body py-3">
+              <form id="form-filtros" class="form-inline flex-wrap">
+                <div class="form-group mr-3 mb-2">
+                  <label class="mr-2 text-muted font-weight-semibold" style="font-size:13px;">Desde</label>
+                  <input type="date" id="filtro-desde" class="form-control form-control-sm" value="<%= filtros.desde %>">
+                </div>
+                <div class="form-group mr-3 mb-2">
+                  <label class="mr-2 text-muted font-weight-semibold" style="font-size:13px;">Hasta</label>
+                  <input type="date" id="filtro-hasta" class="form-control form-control-sm" value="<%= filtros.hasta %>">
+                </div>
+                <div class="form-group mr-3 mb-2">
+                  <label class="mr-2 text-muted font-weight-semibold" style="font-size:13px;">Empresa</label>
+                  <select id="filtro-empresa" class="form-control form-control-sm">
+                    <option value="ambas">Ambas</option>
+                    <option value="tsido_logic">Principal</option>
+                    <option value="tsido_logic_ghio">Ghio</option>
+                  </select>
+                </div>
+                <button id="btn-buscar" type="button" class="btn btn-primary btn-sm mb-2">
+                  <i class="fa fa-search mr-1"></i> Buscar
+                </button>
+                <span id="caj-loader" class="ml-3 mb-2 text-muted" style="display:none;font-size:13px;">
+                  <i class="fa fa-spinner fa-spin mr-1"></i> Cargando...
+                </span>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- KPI Cards -->
+      <div class="row">
+        <div class="col-xl-3 col-lg-6 col-md-6 col-12">
+          <div class="card">
+            <div class="card-body">
+              <div class="row">
+                <div class="col-8">
+                  <p class="mb-0 text-muted" style="font-size:13px;">Total Procesado</p>
+                  <h3 class="mb-0 mt-1 font-weight-bold" id="kpi-procesado">
+                    <span class="text-muted"><i class="fa fa-spinner fa-spin"></i></span>
+                  </h3>
+                </div>
+                <div class="col-4 text-right">
+                  <div class="overview-icon bg-primary-transparent rounded-circle d-inline-flex align-items-center justify-content-center" style="width:50px;height:50px;">
+                    <i class="fa fa-dollar-sign fa-lg text-primary"></i>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="card-footer bg-transparent border-top-0 text-muted py-2" style="font-size:12px;">Monto neto del período</div>
+          </div>
+        </div>
+        <div class="col-xl-3 col-lg-6 col-md-6 col-12">
+          <div class="card">
+            <div class="card-body">
+              <div class="row">
+                <div class="col-8">
+                  <p class="mb-0 text-muted" style="font-size:13px;">Facturas PVT</p>
+                  <h3 class="mb-0 mt-1 font-weight-bold" id="kpi-facturas">
+                    <span class="text-muted"><i class="fa fa-spinner fa-spin"></i></span>
+                  </h3>
+                </div>
+                <div class="col-4 text-right">
+                  <div class="overview-icon bg-success-transparent rounded-circle d-inline-flex align-items-center justify-content-center" style="width:50px;height:50px;">
+                    <i class="fa fa-file-invoice fa-lg text-success"></i>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="card-footer bg-transparent border-top-0 text-muted py-2" style="font-size:12px;">Transacciones procesadas</div>
+          </div>
+        </div>
+        <div class="col-xl-3 col-lg-6 col-md-6 col-12">
+          <div class="card">
+            <div class="card-body">
+              <div class="row">
+                <div class="col-8">
+                  <p class="mb-0 text-muted" style="font-size:13px;">Ticket Promedio</p>
+                  <h3 class="mb-0 mt-1 font-weight-bold" id="kpi-ticket">
+                    <span class="text-muted"><i class="fa fa-spinner fa-spin"></i></span>
+                  </h3>
+                </div>
+                <div class="col-4 text-right">
+                  <div class="overview-icon bg-warning-transparent rounded-circle d-inline-flex align-items-center justify-content-center" style="width:50px;height:50px;">
+                    <i class="fa fa-receipt fa-lg text-warning"></i>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="card-footer bg-transparent border-top-0 text-muted py-2" style="font-size:12px;">Promedio por factura</div>
+          </div>
+        </div>
+        <div class="col-xl-3 col-lg-6 col-md-6 col-12">
+          <div class="card">
+            <div class="card-body">
+              <div class="row">
+                <div class="col-8">
+                  <p class="mb-0 text-muted" style="font-size:13px;">Anuladas</p>
+                  <h3 class="mb-0 mt-1 font-weight-bold" id="kpi-anuladas">
+                    <span class="text-muted"><i class="fa fa-spinner fa-spin"></i></span>
+                  </h3>
+                </div>
+                <div class="col-4 text-right">
+                  <div class="overview-icon bg-danger-transparent rounded-circle d-inline-flex align-items-center justify-content-center" style="width:50px;height:50px;">
+                    <i class="fa fa-times-circle fa-lg text-danger"></i>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="card-footer bg-transparent border-top-0 text-muted py-2" style="font-size:12px;">Facturas anuladas</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tabla Métricas + Gráfico Ranking -->
+      <div class="row">
+        <div class="col-xl-7 col-lg-12">
+          <div class="card">
+            <div class="card-header border-bottom">
+              <h3 class="card-title"><i class="fa fa-table mr-2 text-primary"></i>Rendimiento por Cajero</h3>
+            </div>
+            <div class="card-body p-0">
+              <div class="table-responsive">
+                <table id="tabla-cajeros" class="table table-hover table-sm mb-0">
+                  <thead class="thead-light">
+                    <tr>
+                      <th style="width:30px;">#</th>
+                      <th>Cajero</th>
+                      <th class="text-right">Facturas</th>
+                      <th class="text-right">Clientes</th>
+                      <th class="text-right">Total</th>
+                      <th class="text-right">Ticket Prom.</th>
+                      <th class="text-right">Descuentos</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr><td colspan="7" class="text-center text-muted py-4">
+                      <i class="fa fa-spinner fa-spin mr-1"></i> Cargando...
+                    </td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="col-xl-5 col-lg-12">
+          <div class="card">
+            <div class="card-header border-bottom-0">
+              <h3 class="card-title">Ranking por Monto</h3>
+            </div>
+            <div class="card-body pt-0">
+              <div style="height:300px;position:relative;">
+                <canvas id="chart-ranking"></canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tabla Anuladas -->
+      <div class="row">
+        <div class="col-12">
+          <div class="card">
+            <div class="card-header border-bottom">
+              <h3 class="card-title"><i class="fa fa-exclamation-triangle mr-2 text-danger"></i>Facturas Anuladas por Cajero</h3>
+            </div>
+            <div class="card-body p-0">
+              <div class="table-responsive">
+                <table id="tabla-anuladas" class="table table-hover table-sm mb-0">
+                  <thead class="thead-light">
+                    <tr>
+                      <th>Cajero</th>
+                      <th class="text-right">Anuladas</th>
+                      <th class="text-right">Monto Anulado</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr><td colspan="3" class="text-center text-muted py-3">
+                      <i class="fa fa-spinner fa-spin mr-1"></i> Cargando...
+                    </td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
     </div>
   </div>
 </div>
+
 <%- include('../partials/scripts') %>

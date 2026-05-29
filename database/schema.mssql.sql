@@ -85,6 +85,105 @@ CREATE TABLE sync_log (
 GO
 
 -- ============================================================
+-- AUDITORIA DE CAMBIOS
+-- Registra INSERT / UPDATE / DELETE en tablas críticas.
+-- Populada por triggers (TR_usuarios_auditoria, etc.)
+-- El campo `usuario` se llena desde CONTEXT_INFO (usuario de app)
+-- con fallback a SYSTEM_USER (usuario de BD).
+-- ============================================================
+
+IF OBJECT_ID('auditoria_cambios','U') IS NULL
+CREATE TABLE auditoria_cambios (
+  id                INT IDENTITY(1,1) PRIMARY KEY,
+  tabla_modificada  VARCHAR(100)  NOT NULL,
+  accion            VARCHAR(10)   NOT NULL,   -- INSERT | UPDATE | DELETE
+  registro_anterior VARCHAR(MAX)  NULL,        -- campo=valor,... (sin password_hash)
+  registro_nuevo    VARCHAR(MAX)  NULL,
+  usuario           VARCHAR(150)  NULL,
+  fecha_hora        DATETIME      NOT NULL DEFAULT GETDATE()
+);
+GO
+
+IF OBJECT_ID('TR_usuarios_auditoria','TR') IS NOT NULL
+  DROP TRIGGER TR_usuarios_auditoria;
+GO
+
+CREATE TRIGGER TR_usuarios_auditoria
+ON usuarios
+AFTER INSERT, UPDATE, DELETE
+AS
+BEGIN
+  SET NOCOUNT ON;
+
+  DECLARE @accion   VARCHAR(10);
+  DECLARE @appUser  VARCHAR(150);
+  DECLARE @anterior VARCHAR(MAX) = NULL;
+  DECLARE @nuevo    VARCHAR(MAX) = NULL;
+
+  IF EXISTS (SELECT 1 FROM inserted) AND EXISTS (SELECT 1 FROM deleted)
+    SET @accion = 'UPDATE';
+  ELSE IF EXISTS (SELECT 1 FROM inserted)
+    SET @accion = 'INSERT';
+  ELSE
+    SET @accion = 'DELETE';
+
+  DECLARE @rawCtx VARBINARY(128) = CONTEXT_INFO();
+  IF @rawCtx IS NOT NULL AND @rawCtx <> 0x
+    SET @appUser = LTRIM(RTRIM(REPLACE(CAST(@rawCtx AS VARCHAR(128)), CHAR(0), '')));
+  IF @appUser IS NULL OR @appUser = ''
+    SET @appUser = SYSTEM_USER;
+
+  SELECT @anterior =
+    'id='           + CAST(id AS VARCHAR(10))
+    + ',nombre='    + ISNULL(nombre, '')
+    + ',email='     + ISNULL(email, '')
+    + ',rol='       + ISNULL(rol, '')
+    + ',activo='    + CAST(activo AS VARCHAR(1))
+    + ',created_at='+ CONVERT(VARCHAR(19), created_at, 120)
+    + ',last_login='+ ISNULL(CONVERT(VARCHAR(19), last_login, 120), 'NULL')
+  FROM deleted;
+
+  SELECT @nuevo =
+    'id='           + CAST(id AS VARCHAR(10))
+    + ',nombre='    + ISNULL(nombre, '')
+    + ',email='     + ISNULL(email, '')
+    + ',rol='       + ISNULL(rol, '')
+    + ',activo='    + CAST(activo AS VARCHAR(1))
+    + ',created_at='+ CONVERT(VARCHAR(19), created_at, 120)
+    + ',last_login='+ ISNULL(CONVERT(VARCHAR(19), last_login, 120), 'NULL')
+  FROM inserted;
+
+  -- Incluir hash real de contraseña cuando cambió o fue creada.
+  -- El frontend lo enmascara por defecto; solo admin puede revelarlo.
+  DECLARE @pwdChanged   BIT          = 0;
+  DECLARE @hashNuevo    VARCHAR(255) = NULL;
+  DECLARE @hashAnterior VARCHAR(255) = NULL;
+
+  IF @accion = 'INSERT'
+  BEGIN
+    SET @pwdChanged = 1;
+    SELECT @hashNuevo = password_hash FROM inserted;
+  END
+  ELSE IF @accion = 'UPDATE'
+    SELECT @pwdChanged   = CASE WHEN d.password_hash <> i.password_hash THEN 1 ELSE 0 END,
+           @hashAnterior = d.password_hash,
+           @hashNuevo    = i.password_hash
+    FROM deleted d JOIN inserted i ON d.id = i.id;
+
+  IF @pwdChanged = 1
+  BEGIN
+    IF @nuevo    IS NOT NULL SET @nuevo    = @nuevo    + ',contraseña=' + ISNULL(@hashNuevo,    '');
+    IF @anterior IS NOT NULL SET @anterior = @anterior + ',contraseña=' + ISNULL(@hashAnterior, '');
+  END
+
+  INSERT INTO auditoria_cambios
+    (tabla_modificada, accion, registro_anterior, registro_nuevo, usuario, fecha_hora)
+  VALUES
+    ('usuarios', @accion, @anterior, @nuevo, @appUser, GETDATE());
+END;
+GO
+
+-- ============================================================
 -- TABLAS DE ANALISIS DEL DASHBOARD (exclusivas, no en MySQL)
 -- Agregar aqui futuras tablas propias: alertas, metas, config.
 -- ============================================================

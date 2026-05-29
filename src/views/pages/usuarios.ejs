@@ -1,19 +1,134 @@
 <%- include('../partials/head', { titulo }) %>
 <%- include('../partials/navbar') %>
 <%- include('../partials/sidebar') %>
+
 <div class="main-content app-content mt-0">
   <div class="side-app">
     <div class="main-container container-fluid">
+
       <div class="page-header">
         <div class="page-leftheader">
           <h4 class="page-title"><i class="fa fa-user-cog mr-2"></i>Gestión de Usuarios</h4>
+          <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="/">Dashboard</a></li>
+            <li class="breadcrumb-item active">Usuarios</li>
+          </ol>
+        </div>
+        <div class="page-rightheader ml-auto d-flex align-items-center">
+          <button id="btn-nuevo-usuario" class="btn btn-primary btn-sm">
+            <i class="fa fa-plus mr-1"></i> Nuevo Usuario
+          </button>
         </div>
       </div>
-      <div class="card"><div class="card-body text-center py-5">
-        <i class="fa fa-user-cog fa-3x text-muted mb-3"></i>
-        <h5 class="text-muted">Módulo Usuarios — próximamente</h5>
-      </div></div>
+
+      <!-- Tabla de usuarios -->
+      <div class="row">
+        <div class="col-12">
+          <div class="card">
+            <div class="card-header border-bottom">
+              <h3 class="card-title"><i class="fa fa-users mr-2 text-primary"></i>Usuarios del Sistema</h3>
+            </div>
+            <div class="card-body p-0">
+              <div class="table-responsive">
+                <table id="tabla-usuarios" class="table table-hover table-sm mb-0">
+                  <thead class="thead-light">
+                    <tr>
+                      <th style="width:50px;">ID</th>
+                      <th>Nombre</th>
+                      <th>Correo</th>
+                      <th style="width:110px;">Rol</th>
+                      <th style="width:80px;" class="text-center">Estado</th>
+                      <th style="width:130px;">Último Acceso</th>
+                      <th style="width:90px;" class="text-center">Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr><td colspan="7" class="text-center text-muted py-4">
+                      <i class="fa fa-spinner fa-spin mr-1"></i> Cargando...
+                    </td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
     </div>
   </div>
 </div>
+
+<!-- Modal crear / editar usuario -->
+<div class="modal fade" id="modal-usuario" tabindex="-1" role="dialog" aria-labelledby="modal-usuario-titulo" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" role="document">
+    <div class="modal-content">
+
+      <div class="modal-header">
+        <h5 class="modal-title" id="modal-usuario-titulo">Nuevo Usuario</h5>
+        <button type="button" class="close" data-dismiss="modal" aria-label="Cerrar">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <!-- Error general del servidor — visible solo cuando hay un error de API -->
+        <div id="modal-error" class="alert alert-danger d-none mb-3" role="alert"></div>
+
+        <form id="form-usuario" novalidate>
+          <input type="hidden" id="u-id">
+
+          <div class="form-group">
+            <label for="u-nombre">Nombre <span class="text-danger">*</span></label>
+            <input type="text" id="u-nombre" class="form-control"
+                   placeholder="Nombre completo" autocomplete="off">
+            <div class="invalid-feedback"></div>
+          </div>
+
+          <div class="form-group">
+            <label for="u-email">Correo electrónico <span class="text-danger">*</span></label>
+            <input type="email" id="u-email" class="form-control"
+                   placeholder="usuario@empresa.com" autocomplete="off">
+            <div class="invalid-feedback"></div>
+          </div>
+
+          <div class="form-group">
+            <label for="u-password">
+              Contraseña <span class="text-danger" id="pass-req">*</span>
+            </label>
+            <input type="password" id="u-password" class="form-control"
+                   placeholder="Mínimo 8 caracteres" autocomplete="new-password">
+            <small id="pass-hint" class="form-text text-muted" style="display:none;">
+              Dejar vacío para no cambiar la contraseña actual.
+            </small>
+            <div class="invalid-feedback"></div>
+          </div>
+
+          <div class="form-group">
+            <label for="u-rol">Rol <span class="text-danger">*</span></label>
+            <select id="u-rol" class="form-control">
+              <option value="">— Seleccionar —</option>
+              <option value="admin">Admin</option>
+              <option value="gerente">Gerente</option>
+              <option value="supervisor">Supervisor</option>
+              <option value="vendedor">Vendedor</option>
+              <option value="almacen">Almacén</option>
+            </select>
+            <div class="invalid-feedback"></div>
+          </div>
+        </form>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancelar</button>
+        <button type="button" id="btn-guardar-usuario" class="btn btn-primary">
+          <span id="btn-guardar-txt">Guardar</span>
+          <span id="btn-guardar-spin" class="spinner-border spinner-border-sm ml-1"
+                style="display:none;" role="status" aria-hidden="true"></span>
+        </button>
+      </div>
+
+    </div>
+  </div>
+</div>
+
 <%- include('../partials/scripts') %>

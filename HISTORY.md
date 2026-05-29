@@ -3,6 +3,16 @@
 
 ---
 
+## [2026-05-29] — Hash de contraseña en auditoría con toggle admin para revelar
+
+- **Bug original:** El trigger `TR_usuarios_auditoria` no incluía `password_hash`, por lo que al cambiar solo la contraseña ambos registros en `auditoria_cambios` quedaban idénticos — el cambio era invisible.
+- **Fix trigger (`database/schema.mssql.sql`):** Ahora guarda el hash bcrypt real en `registro_nuevo` (`,contraseña=$2b$10$...`) y, en UPDATE, también el hash anterior en `registro_anterior`. En INSERT guarda solo el hash nuevo.
+- **Enmascarado por defecto (`public/js/auditoria.js`):** `aplicarMascara()` reemplaza `contraseña=<valor>` → `contraseña=••••••` en tabla y modal antes de mostrar. Los hashes nunca llegan al DOM sin la acción del admin.
+- **Toggle admin (`auditoria.ejs` + `auditoria.js`):** Botón "Mostrar hash / Ocultar hash" visible únicamente para `usuario.rol === 'admin'`. Al activarlo se re-renderiza la tabla (`renderTabla(rawData)`) y se actualiza el modal si estaba abierto. El estado `mostrarHash` vive en la sesión del navegador (se resetea al recargar).
+- **Acción requerida:** Recrear el trigger en SSMS (`dashboard_laura`) con el bloque DROP/CREATE del schema actualizado.
+
+---
+
 ## [2026-05-26] — Lectura local + sync incremental + scheduler 22:00
 
 ### Cambios de arquitectura
@@ -32,6 +42,123 @@
 - Accion: `src/index.js` — `getDbStatus()` expuesto como middleware global en `res.locals.dbStatus`; todas las vistas tienen acceso sin pasarlo por cada controlador.
 - Accion: `src/views/pages/index.ejs` — badges "MSSQL Local" y "MySQL TSI" colocados en `page-rightheader` (arriba a la derecha del titulo de pagina); el badge de la fuente activa muestra "(Activo)".
 - Accion: `src/views/partials/navbar.ejs` — eliminado el badge unico de BD del navbar; navbar queda limpio con solo usuario y dropdown.
+
+---
+
+## [2026-05-27] — Verificacion de integridad + limpieza de redundancia
+
+- Accion: `src/controllers/ventasController.js` — eliminada importacion redundante de `getDbStatus`; el middleware global `res.locals.dbStatus` ya lo provee a todas las vistas.
+- Verificado: todos los `require()` del proyecto apuntan a archivos existentes (sin imports rotos).
+- Verificado: todos los scripts de `package.json` apuntan a rutas correctas.
+- Verificado: adaptador MSSQL `LIMIT → OFFSET/FETCH` funciona para `porCliente` y `porProducto`.
+- Verificado: servidor arranca sin errores tras todos los cambios acumulados.
+
+---
+
+## [2026-05-29] — Página de consulta de auditoría
+
+- Accion: `src/routes/auditoria.js` — rutas GET `/auditoria`, `/auditoria/api`, `/auditoria/api/tablas`. Protegidas con `requireRol('admin', 'auditor')`.
+- Accion: `src/controllers/auditoriaController.js` — `auditoria` (render), `apiConsultar` (filtros: usuario, tabla, fechaDesde, fechaHasta, horaDesde, horaHasta; TOP 500 ORDER BY fecha_hora DESC), `apiTablas` (distinct tablas para el select).
+- Accion: `src/views/pages/auditoria.ejs` — filtros: usuario (text), tabla (select dinámico), fecha desde/hasta (date), hora desde/hasta (time, militar, default 00:00–23:59). Tabla con badges por acción (INSERT=verde, UPDATE=amarillo, DELETE=rojo). Campos largos truncados a 80 chars con botón "ver" que abre modal con contenido completo.
+- Accion: `public/js/auditoria.js` — carga tablas disponibles al iniciar, busca automáticamente con fecha de hoy al cargar, Enter en filtros dispara búsqueda.
+- Accion: `src/app.js` — registrada ruta `/auditoria`.
+- Accion: `src/middleware/roles.js` — agregado `auditor: 1` al mapa NIVEL.
+- Accion: `src/controllers/usuariosController.js` — `auditor` agregado a ROLES_VALIDOS.
+- Accion: `src/views/partials/sidebar.ejs` — variable `esAuditor`; Vendedores excluye auditor; sección "Auditoría" visible para admin y auditor (admin la muestra bajo "Administración", auditor bajo "Seguridad").
+- BD: rol `auditor` insertado en tabla `roles` de MSSQL.
+
+---
+
+## [2026-05-29] — Auditoría de cambios en BD (trigger MSSQL)
+
+- Accion: `database/schema.mssql.sql` — agregada tabla `auditoria_cambios` (id, tabla_modificada, accion, registro_anterior, registro_nuevo, usuario, fecha_hora) y trigger `TR_usuarios_auditoria` AFTER INSERT/UPDATE/DELETE en `usuarios`. `password_hash` excluido del log por seguridad.
+- Accion: `src/utils/db.js` — `writeDashboard` acepta tercer parámetro `appUser`; si viene, prepende `SET CONTEXT_INFO @_ctx` al batch SQL para que el trigger pueda leer quién hizo el cambio.
+- Accion: `src/models/Usuario.js` — `create`, `update` y `desactivar` aceptan `appUser = null` y lo pasan a `writeDashboard`.
+- Accion: `src/controllers/usuariosController.js` — `apiCrear`, `apiActualizar` y `apiDesactivar` pasan `req.session.usuario.email` como `appUser`.
+- Verificado: trigger captura UPDATE con `usuario=admin@empresa.com`, registros anterior y nuevo en formato `campo=valor,...`.
+
+---
+
+## [2026-05-28] — Fix: contraseña no guardaba al editar usuario
+
+- Causa: `apiActualizar` hacía dos `writeDashboard` consecutivos — uno para nombre/email/rol y otro para `password_hash`. El segundo completaba sin lanzar excepción de Node pero el pool MSSQL reciclaba la conexión con estado sucio y la escritura no persistía en la BD.
+- Accion `src/models/Usuario.js` — nuevo método `actualizar(id, { nombre, email, rol, passwordHash })` que hace todo en un solo `UPDATE` atómico: incluye `password_hash` en el SET si `passwordHash` viene definido, o lo omite si no viene. Exportado en `module.exports`.
+- Accion `src/controllers/usuariosController.js` — `apiActualizar` ya no llama `Usuario.update` + `Usuario.updatePassword` por separado; genera el hash antes si viene `password` en el body y llama `Usuario.actualizar` con todo en un solo paso.
+
+---
+
+## [2026-05-28] — Fix modal bloqueado en gris + reset contraseña l.cruz
+
+- Causa backdrop: Bootstrap 4 deja el `div.modal-backdrop` en el DOM cuando el modal se cierra programáticamente (`$('#modal-usuario').modal('hide')` dentro del callback AJAX `.done()`). La página quedaba gris e inaccesible.
+- Accion `public/js/usuarios.js` — agregado handler `hidden.bs.modal` que ejecuta `$('.modal-backdrop').remove()` y restaura `$('body').removeClass('modal-open').css('padding-right', '')` para limpiar siempre, independientemente de cómo se cierre el modal.
+- Causa login l.cruz: usuario `l.cruz@pinturascrysmar.com` fue creado con una contraseña diferente a `12345678`. El hash almacenado era válido pero no correspondía a esa contraseña. El pipeline bcrypt siempre funcionó correctamente.
+- Accion: contraseña de `l.cruz@pinturascrysmar.com` reseteada directamente via `writeDashboard` con `bcrypt.hash('12345678', 10)`. Verificado: `bcrypt.compare` devuelve `true` y el endpoint HTTP `/auth/login` responde 200 redirigiendo al dashboard.
+
+---
+
+## [2026-05-28] — Correccion: validacion de campos en CRUD Usuarios
+
+- Causa: `mostrarErrorModal()` usaba `$.show()` sobre un div con `style="display:none;"` inline; algunos estilos del theme sobreescriben esto, haciendo el mensaje invisible. Ademas faltaba validacion por campo (is-invalid), formato de email y longitud de contraseña. En el backend, `apiActualizar` no validaba nombre/email vacios y tampoco podia actualizar la contraseña.
+- Accion `public/js/usuarios.js` — reescrito: errores por campo con clase `is-invalid` + `invalid-feedback`; error global usa `d-none/removeClass` (Bootstrap puro, sin jQuery show/hide); validacion de formato email (regex), longitud minima de contraseña (8 chars); limpiar estado al abrir modal; limpiar campo en tiempo real al editar.
+- Accion `src/views/pages/usuarios.ejs` — `#modal-error` cambiado a clase `d-none` (sin inline style); `<form novalidate>` para no mezclar con HTML5 nativo; `<div class="invalid-feedback">` agregado debajo de cada campo.
+- Accion `src/controllers/usuariosController.js` — `apiActualizar`: agregada validacion completa (nombre, email, rol no vacios; formato email; longitud password si se envia); `apiActualizar` ahora actualiza contraseña si viene en el cuerpo; `apiCrear`: validaciones individuales con mensajes especificos por campo.
+
+---
+
+## [2026-05-28] — Implementacion de controllers + migracion index.js → app.js + server.js
+
+### Controllers implementados
+- Accion: `src/controllers/indexController.js` — render de Overview (extraido de ventasController).
+- Accion: `src/controllers/cajerosController.js` — render + `apiMetricas` + `apiAnuladas`.
+- Accion: `src/controllers/productosController.js` — render + `apiTopVendidos` + `apiSinMovimiento`.
+- Accion: `src/controllers/clientesController.js` — render + `apiTopCompras` + `apiNuevos` + `apiSinCompras`.
+- Accion: `src/controllers/usuariosController.js` — render + CRUD completo (`apiListar`, `apiCrear`, `apiActualizar`, `apiDesactivar`).
+- Accion: `src/controllers/ventasController.js` — eliminada funcion `overview` (movida a indexController); solo conserva endpoints API.
+
+### Rutas actualizadas
+- Accion: `src/routes/index.js` — usa `indexController.overview` para GET `/`; sigue usando ventasCtrl para APIs.
+- Accion: `src/routes/cajeros.js` — agrega `GET /cajeros/api/metricas` y `GET /cajeros/api/anuladas`.
+- Accion: `src/routes/productos.js` — agrega `GET /productos/api/top-vendidos` y `GET /productos/api/sin-movimiento`.
+- Accion: `src/routes/clientes.js` — agrega `GET /clientes/api/top-compras`, `/api/nuevos`, `/api/sin-compras`.
+- Accion: `src/routes/usuarios.js` — agrega CRUD completo `GET/POST /usuarios/api` y `PUT/DELETE /usuarios/api/:id`.
+
+### Migracion index.js → app.js + server.js
+- Accion: `src/app.js` — completado con toda la configuracion Express (middlewares, rutas, error handlers); exporta `app`.
+- Accion: `src/index.js` — reducido a `module.exports = require('./app')` para compatibilidad de imports.
+- Accion: `package.json` — `main`/`start`/`dev` apuntan a `server.js` (entry point definitivo).
+
+### Vistas y JS del cliente
+- Accion: `src/views/pages/cajeros.ejs` — UI completa: filtros, 4 KPI cards, tabla de rendimiento, grafico horizontal, tabla de anuladas.
+- Accion: `src/views/pages/productos.ejs` — UI completa: filtros, 3 KPI cards, tabla top-20 con barra de participacion, seccion sin movimiento (collapsible).
+- Accion: `src/views/pages/clientes.ejs` — UI completa: filtros, 4 KPI cards, tabla top-20, grafico de nuevos por dia, seccion sin compras (collapsible).
+- Accion: `src/views/pages/usuarios.ejs` — UI completa: tabla con acciones, modal Bootstrap 4 para crear/editar.
+- Accion: `public/js/cajeros.js` creado — AJAX + Chart.js horizontal bar para ranking.
+- Accion: `public/js/productos.js` creado — AJAX, consolidacion multi-empresa, KPIs dinamicos.
+- Accion: `public/js/clientes.js` creado — AJAX + Chart.js bar para clientes nuevos por dia.
+- Accion: `public/js/usuarios.js` creado — CRUD completo con modal y delegacion de eventos.
+
+---
+
+## [2026-05-28] — Reorganizacion v2.0 con reorganize-project.js --project laura --yes
+
+- Accion: `reorganize-project.js --project laura --yes` ejecutado — creados archivos template faltantes sin sobreescribir existentes.
+- Accion: `src/config/env.js` creado — valida variables de entorno requeridas al arrancar (`SESSION_SECRET`, `MYSQL_*`, `MSSQL_*`); exporta objeto de config centralizado.
+- Accion: `src/config/db.js` creado — template con objetos de configuracion MySQL/MSSQL (pendiente de completar con valores de `db.js`).
+- Accion: `src/middleware/errors.js` creado — handlers `notFound` (404) y `serverError` (500) listos para importar en `src/index.js`.
+- Accion: Controllers placeholder creados: `cajerosController.js`, `productosController.js`, `clientesController.js`, `usuariosController.js`, `indexController.js` — implementacion pendiente.
+- Accion: `server.js` y `src/app.js` creados como templates para el patron server/app (separar `app.listen` de la configuracion Express) — migracion manual pendiente.
+- Correccion: ~~`package.json` actualizado por el script para apuntar a `server.js`~~ → revertido a `src/index.js`; `src/app.js` es solo un template vacio, el servidor real sigue siendo `src/index.js`.
+
+---
+
+## [2026-05-27] — Reorganizacion de proyecto + servicios movidos a src/services/
+
+- Accion: `reorganize-project.js --skip-templates` — creadas carpetas faltantes: `src/config/`, `src/services/`, `src/views/layouts/`, `data/`, `logs/`, `uploads/`, `docs/`, `tests/`.
+- Accion: `src/utils/scheduler.js` → `src/services/scheduler.js`
+- Accion: `src/utils/sync-erp.js` → `src/services/sync-erp.js`
+- Accion: `src/utils/sync-incremental.js` → `src/services/sync-incremental.js`
+- Accion: `src/index.js` — import actualizado: `./utils/scheduler` → `./services/scheduler`.
+- Accion: `package.json` — scripts `sync` y `sync:inc` actualizados a `src/services/`.
 
 ---
 

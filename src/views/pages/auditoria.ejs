@@ -1,0 +1,147 @@
+<%- include('../partials/head', { titulo }) %>
+<%- include('../partials/navbar') %>
+<%- include('../partials/sidebar') %>
+
+<div class="main-content app-content mt-0">
+  <div class="side-app">
+    <div class="main-container container-fluid">
+
+      <div class="page-header">
+        <div class="page-leftheader">
+          <h4 class="page-title"><i class="fa fa-shield-alt mr-2"></i>Auditoría de Cambios</h4>
+          <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="/">Dashboard</a></li>
+            <li class="breadcrumb-item active">Auditoría</li>
+          </ol>
+        </div>
+      </div>
+
+      <!-- Filtros -->
+      <div class="row">
+        <div class="col-12">
+          <div class="card">
+            <div class="card-body py-3">
+              <div class="row align-items-end">
+
+                <div class="col-lg-3 col-md-6 mb-2">
+                  <label class="text-muted font-weight-semibold" style="font-size:12px;">USUARIO</label>
+                  <input type="text" id="filtro-usuario" class="form-control form-control-sm"
+                         placeholder="Ej: admin@empresa.com" autocomplete="off">
+                </div>
+
+                <div class="col-lg-2 col-md-6 mb-2">
+                  <label class="text-muted font-weight-semibold" style="font-size:12px;">TABLA</label>
+                  <select id="filtro-tabla" class="form-control form-control-sm">
+                    <option value="">— Todas —</option>
+                  </select>
+                </div>
+
+                <div class="col-lg-2 col-md-4 mb-2">
+                  <label class="text-muted font-weight-semibold" style="font-size:12px;">FECHA DESDE</label>
+                  <input type="date" id="filtro-fecha-desde" class="form-control form-control-sm">
+                </div>
+
+                <div class="col-lg-1 col-md-3 mb-2">
+                  <label class="text-muted font-weight-semibold" style="font-size:12px;">HORA DESDE</label>
+                  <input type="time" id="filtro-hora-desde" class="form-control form-control-sm" value="00:00">
+                </div>
+
+                <div class="col-lg-2 col-md-4 mb-2">
+                  <label class="text-muted font-weight-semibold" style="font-size:12px;">FECHA HASTA</label>
+                  <input type="date" id="filtro-fecha-hasta" class="form-control form-control-sm">
+                </div>
+
+                <div class="col-lg-1 col-md-3 mb-2">
+                  <label class="text-muted font-weight-semibold" style="font-size:12px;">HORA HASTA</label>
+                  <input type="time" id="filtro-hora-hasta" class="form-control form-control-sm" value="23:59">
+                </div>
+
+                <div class="col-lg-1 col-md-2 mb-2 d-flex align-items-end">
+                  <button id="btn-buscar" type="button" class="btn btn-primary btn-sm w-100">
+                    <i class="fa fa-search"></i>
+                  </button>
+                </div>
+
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Resultados -->
+      <div class="row">
+        <div class="col-12">
+          <div class="card">
+            <div class="card-header border-bottom d-flex align-items-center justify-content-between">
+              <h3 class="card-title mb-0">
+                <i class="fa fa-history mr-2 text-primary"></i>Registro de Cambios
+              </h3>
+              <div class="d-flex align-items-center gap-2">
+                <% if (usuario && usuario.rol === 'admin') { %>
+                <button id="btn-toggle-hash" type="button"
+                        class="btn btn-outline-warning btn-sm mr-2"
+                        title="Mostrar u ocultar valores de contraseña en el registro">
+                  <i class="fa fa-eye-slash mr-1"></i>Ocultar hash
+                </button>
+                <% } %>
+                <span id="badge-total" class="badge badge-primary px-3 py-1" style="display:none;font-size:13px;"></span>
+              </div>
+            </div>
+            <div class="card-body p-0">
+              <div class="table-responsive">
+                <table class="table table-hover table-sm mb-0">
+                  <thead class="thead-light">
+                    <tr>
+                      <th style="width:50px;">ID</th>
+                      <th style="width:100px;">Tabla</th>
+                      <th style="width:80px;" class="text-center">Acción</th>
+                      <th style="width:180px;">Usuario</th>
+                      <th style="width:150px;">Fecha / Hora</th>
+                      <th>Registro Anterior</th>
+                      <th>Registro Nuevo</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbody-auditoria">
+                    <tr><td colspan="7" class="text-center text-muted py-4">
+                      <i class="fa fa-search mr-1"></i> Aplica los filtros y presiona Buscar
+                    </td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- Modal detalle de registro -->
+<div class="modal fade" id="modal-detalle" tabindex="-1" role="dialog" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="modal-detalle-titulo">Detalle del cambio</h5>
+        <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
+      </div>
+      <div class="modal-body">
+        <div class="row">
+          <div class="col-12 mb-3">
+            <label class="text-muted font-weight-semibold" style="font-size:12px;">REGISTRO ANTERIOR</label>
+            <div id="detalle-anterior" class="bg-light p-3 rounded" style="font-family:monospace;font-size:12px;word-break:break-all;"></div>
+          </div>
+          <div class="col-12">
+            <label class="text-muted font-weight-semibold" style="font-size:12px;">REGISTRO NUEVO</label>
+            <div id="detalle-nuevo" class="bg-light p-3 rounded" style="font-family:monospace;font-size:12px;word-break:break-all;"></div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal">Cerrar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<%- include('../partials/scripts') %>

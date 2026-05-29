@@ -18,6 +18,9 @@ Dirigido a la gerencia y administración de la empresa con acceso por roles.
 - ✅ Failover MSSQL 100% operativo — 215 tablas copiadas (109 tsido_logic + 106 tsido_logic_ghio)
 - ✅ Sync incremental activo — se ejecuta automaticamente cada dia a las 22:00
 - ✅ Tabla `sync_log` en `dashboard_laura` — registra cada ejecucion del sync
+- ✅ Modulos Cajeros, Productos, Clientes implementados — UI + API endpoints + JS cliente
+- ✅ Modulo Usuarios implementado — CRUD completo con modal (solo admin)
+- ✅ Migracion index.js → app.js + server.js completada — entry point es `server.js`
 
 ---
 

@@ -4,7 +4,8 @@ const NIVEL = {
   gerente:    4,
   supervisor: 3,
   vendedor:   2,
-  almacen:    1
+  almacen:    1,
+  auditor:    1   // rol especial — acceso solo a auditoría, no hereda jerarquía
 };
 
 // Uso: requireRol('admin', 'gerente')  →  solo esos roles pasan

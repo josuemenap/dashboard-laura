@@ -2,13 +2,13 @@
   "name": "dashboard-laura",
   "version": "1.0.0",
   "description": "Dashboard administrativo empresarial — métricas de vendedores, cajeros, productos y clientes",
-  "main": "src/index.js",
+  "main": "server.js",
   "scripts": {
-    "start": "node src/index.js",
-    "dev": "nodemon src/index.js",
+    "start": "node server.js",
+    "dev": "nodemon server.js",
     "setup": "node src/utils/setup-db.js",
-    "sync": "node src/utils/sync-erp.js",
-    "sync:inc": "node src/utils/sync-incremental.js",
+    "sync": "node src/services/sync-erp.js",
+    "sync:inc": "node src/services/sync-incremental.js",
     "validate": "node src/utils/validate-erp.js",
     "lint": "eslint src/"
   },

@@ -2,10 +2,11 @@ const express          = require('express');
 const router           = express.Router();
 const { requireAuth }  = require('../middleware/auth');
 const { requireNivel } = require('../middleware/roles');
+const indexCtrl        = require('../controllers/indexController');
 const ventasCtrl       = require('../controllers/ventasController');
 
 // Overview — supervisor o superior
-router.get('/', requireAuth, requireNivel(3), ventasCtrl.overview);
+router.get('/', requireAuth, requireNivel(3), indexCtrl.overview);
 
 // API — datos en JSON para el overview (AJAX, requireAuth suficiente)
 router.get('/api/ventas/kpis',          requireAuth, ventasCtrl.apiKpis);

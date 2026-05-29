@@ -2,13 +2,13 @@ const express          = require('express');
 const router           = express.Router();
 const { requireAuth }  = require('../middleware/auth');
 const { requireNivel } = require('../middleware/roles');
+const cajerosCtrl      = require('../controllers/cajerosController');
 
-router.get('/', requireAuth, requireNivel(3), (req, res) => {
-  res.render('pages/cajeros', {
-    titulo:  'Cajeros',
-    pagina:  'cajeros',
-    usuario: req.session.usuario
-  });
-});
+// Página — nivel supervisor (3) o superior
+router.get('/',             requireAuth, requireNivel(3), cajerosCtrl.cajeros);
+
+// API — AJAX (requireAuth suficiente, la data no es más sensible que la página)
+router.get('/api/metricas', requireAuth, cajerosCtrl.apiMetricas);
+router.get('/api/anuladas', requireAuth, cajerosCtrl.apiAnuladas);
 
 module.exports = router;
